@@ -83,6 +83,7 @@
     "@seungwoo321/prettier-config": "^1.0.1",
     "@types/node": "^22.15.21",
     "@types/papaparse": "^5.3.16",
+    "@typescript-eslint/parser": "^8.56.0",
     "@vitejs/plugin-vue": "^5.2.1",
     "@vue-pivottable/lazy-table-renderer": "workspace:*",
     "@vue-pivottable/plotly-renderer": "workspace:*",
@@ -105,24 +106,8 @@
     "vite-plugin-dts": "^4.5.3",
     "vite-plugin-static-copy": "^2.3.1",
     "vue": "^3.2.0",
+    "vue-eslint-parser": "^9.4.3",
     "vue-tsc": "^2.2.10"
   },
-  "packageManager": "pnpm@9.12.2",
-  "pnpm": {
-    "overrides": {
-      "defu": ">=6.1.5",
-      "handlebars": ">=4.7.9",
-      "rollup": ">=4.59.0",
-      "undici": ">=6.24.0",
-      "minimatch@3": ">=3.1.5",
-      "minimatch@9": ">=9.0.7",
-      "minimatch@10": ">=10.2.3",
-      "basic-ftp": ">=5.2.0",
-      "picomatch": ">=4.0.4",
-      "flatted": ">=3.4.2",
-      "brace-expansion@1": ">=1.1.13",
-      "brace-expansion@2": ">=2.0.3",
-      "yaml": ">=2.8.3"
-    }
-  }
+  "packageManager": "pnpm@12.31.0"
 }

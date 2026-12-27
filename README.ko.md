@@ -66,22 +66,24 @@ import 'vue-pivottable/dist/vue-pivottable.css'
 
 ## 개발
 
+개발 환경에서는 Node.js 26 LTS(26.15.1 이상 26.x)와 pnpm 12.31.0을 사용합니다.
+
 프로젝트를 로컬에서 실행하려면:
 
 ```bash
 # 저장소 클론
 git clone https://github.com/vue-pivottable/vue3-pivottable.git
-cd vue-pivottable
+cd vue3-pivottable
 
 # 의존성 설치
-pnpm install
+pnpm install --frozen-lockfile
 
 # 개발 서버 시작
 pnpm dev
 
 ```
 
-그런 다음 브라우저에서 http://localhost:8080을 여세요.
+그런 다음 브라우저에서 http://localhost:5173을 여세요.
 
 ## 영감
 
