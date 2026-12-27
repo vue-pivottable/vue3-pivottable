@@ -76,22 +76,24 @@ Try out the live demo of `vue-pivottable-ui` in [Stackblitz](https://stackblitz.
 
 ## Development
 
+Use Node.js 26 LTS (26.15.1 or later in the 26.x series) and pnpm 12.31.0 for development.
+
 To run the project locally:
 
 ```bash
 # Clone the repo
 git clone https://github.com/vue-pivottable/vue3-pivottable.git
-cd vue-pivottable
+cd vue3-pivottable
 
 # Install dependencies
-pnpm install
+pnpm install --frozen-lockfile
 
 # Start the dev server
 pnpm dev
 
 ```
 
-Then open http://localhost:8080 in your browser.
+Then open http://localhost:5173 in your browser.
 
 ## Inspired
 
