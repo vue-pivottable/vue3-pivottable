@@ -1,5 +1,5 @@
 <template>
-  <tr v-if="showColTotal || (colKeys.length === 0 && rowKeys.length === 0)">
+  <tr v-if="showColTotal || (colKeys.length === 0 && rowKeys.length === 0 && colAttrs.length === 0 && rowAttrs.length === 0)">
     <th
       class="pvtTotalLabel"
       :colSpan="rowAttrs.length + (colAttrs.length === 0 ? 0 : 1)"
@@ -18,7 +18,7 @@
       {{ getAggregator([], colKey).format(getAggregator([], colKey).value()) }}
     </td>
     <td
-      v-if="showRowTotal || (colKeys.length === 0 && rowKeys.length === 0)"
+      v-if="showRowTotal || (colKeys.length === 0 && rowKeys.length === 0 && colAttrs.length === 0 && rowAttrs.length === 0)"
       class="pvtGrandTotal"
       @click="handleCellClick(grandTotalValue, [], [])($event)"
     >
@@ -30,7 +30,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useProvidePivotData } from '@/composables'
-import { DefaultPropsType } from '@/types'
+import type { DefaultPropsType, PivotValue } from '@/types'
 
 type VPivottableBodyRowsTotalRowProps = Pick<
   DefaultPropsType,
@@ -46,37 +46,17 @@ const {
   rowAttrs,
   colKeys,
   rowKeys,
-  pivotData
+  createCellClickHandler
 } = useProvidePivotData()
+
+const handleCellClick = createCellClickHandler(props.tableOptions)
 
 const grandTotalValue = computed(() => {
   return getAggregator([], []).value()
 })
 
-const getColTotalStyle = (colKey: any) => {
+const getColTotalStyle = (colKey: PivotValue[]) => {
   const value = getAggregator([], colKey).value()
   return rowTotalColors(value)
-}
-
-const handleCellClick = (value: any, rowValues: any[], colValues: any[]) => {
-  if (props.tableOptions?.clickCallback) {
-    const filters = {} as any
-
-    colAttrs.value.forEach((attr: string, i: number) => {
-      if (colValues[i] !== undefined && colValues[i] !== null) {
-        filters[attr] = colValues[i]
-      }
-    })
-
-    rowAttrs.value.forEach((attr: string, i: number) => {
-      if (rowValues[i] !== undefined && rowValues[i] !== null) {
-        filters[attr] = rowValues[i]
-      }
-    })
-
-    return (event: MouseEvent) =>
-      props.tableOptions?.clickCallback(event, value, filters, pivotData.value)
-  }
-  return () => ({})
 }
 </script>

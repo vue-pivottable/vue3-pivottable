@@ -1,39 +1,40 @@
 import { Ref, ref, watch, shallowRef, ShallowRef, onUnmounted } from 'vue'
-import { PivotData } from '@/helper'
+import { PivotData, DataRecord, RecordValue } from '@/helper'
+import type { PivotInputData } from '@/types'
 
 export interface UseMaterializeInputOptions {
-  derivedAttributes: Ref<Record<string, (record: Record<string, any>) => any>>
+  derivedAttributes: Ref<Record<string, (record: DataRecord) => RecordValue>>
 }
 
 export interface UseMaterializeInputReturn {
-  rawData: Ref<any>
+  rawData: Ref<PivotInputData | null>
   allFilters: ShallowRef<Record<string, Record<string, number>>>
-  materializedInput: ShallowRef<any[]>
-  processData: (data: any) => { AllFilters: Record<string, Record<string, number>>; materializedInput: any[] } | void
+  materializedInput: ShallowRef<DataRecord[]>
+  processData: (data: PivotInputData) => { AllFilters: Record<string, Record<string, number>>; materializedInput: DataRecord[] } | void
 }
 
 export function useMaterializeInput (
-  dataSource: Ref<any>,
+  dataSource: Ref<PivotInputData>,
   options: UseMaterializeInputOptions
 ): UseMaterializeInputReturn {
-  const rawData = ref<any>(null)
+  const rawData = ref<PivotInputData | null>(null)
   // Use shallowRef to prevent deep reactivity on large objects
   const allFilters = shallowRef<Record<string, Record<string, number>>>({})
-  const materializedInput = shallowRef<any[]>([])
+  const materializedInput = shallowRef<DataRecord[]>([])
 
-  function processData (data: any) {
+  function processData (data: PivotInputData) {
     if (!data || rawData.value === data) return
 
     rawData.value = data
     const newAllFilters: Record<string, Record<string, number>> = {}
-    const newMaterializedInput: any[] = []
+    const newMaterializedInput: DataRecord[] = []
 
     let recordsProcessed = 0
 
     PivotData.forEachRecord(
       data,
       options.derivedAttributes.value,
-      function (record: Record<string, any>) {
+      function (record: DataRecord) {
         newMaterializedInput.push(record)
 
         for (const attr of Object.keys(record)) {

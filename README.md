@@ -56,10 +56,111 @@ pnpm add vue-pivottable
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { VuePivottableUi } from 'vue-pivottable'
 import 'vue-pivottable/dist/vue-pivottable.css'
 </script>
+```
+
+## TypeScript Support
+
+`vue-pivottable` is written in TypeScript with full type safety (`strict: true`, zero `any`). All public types are exported from the package.
+
+### Importing Types
+
+```ts
+import type {
+  PivotValue,
+  PivotRecord,
+  PivotInputData,
+  DefaultPropsType,
+  PivotModelInterface,
+  AggregatorTemplate,
+  AggregatorFunction,
+  AggregatorInstance,
+  SorterFunction,
+  SortersConfig,
+  ValueFilterConfig,
+  AttributeFilter,
+  DerivedAttributeFunction,
+  DerivedAttributesConfig,
+  ColorScaleGenerator,
+  RendererDefinition,
+  TableOptions,
+  Locale,
+  SortOrder,
+} from 'vue-pivottable'
+```
+
+### Type-Safe Data
+
+```ts
+import type { PivotRecord, PivotInputData } from 'vue-pivottable'
+
+// Array of records
+const data: PivotRecord[] = [
+  { name: 'Alice', department: 'Engineering', salary: 90000 },
+  { name: 'Bob', department: 'Marketing', salary: 75000 },
+]
+
+// Array of arrays (first row is headers)
+const csvData: PivotInputData = [
+  ['name', 'department', 'salary'],
+  ['Alice', 'Engineering', 90000],
+  ['Bob', 'Marketing', 75000],
+]
+```
+
+### Custom Aggregators
+
+```ts
+import type { AggregatorTemplate, AggregatorInstance, PivotRecord } from 'vue-pivottable'
+
+const weightedMean: AggregatorTemplate = (valueAttr: string, weightAttr: string) => {
+  return (): AggregatorInstance => {
+    let sumProduct = 0
+    let sumWeight = 0
+    return {
+      push(record: PivotRecord) {
+        const value = Number(record[valueAttr]) || 0
+        const weight = Number(record[weightAttr]) || 0
+        sumProduct += value * weight
+        sumWeight += weight
+      },
+      value: () => (sumWeight !== 0 ? sumProduct / sumWeight : null),
+      format: (v) => (v !== null ? v.toFixed(2) : ''),
+      numInputs: 2,
+    }
+  }
+}
+```
+
+### Custom Sorters
+
+```ts
+import type { SortersConfig, SorterFunction } from 'vue-pivottable'
+
+const customSorters: SortersConfig = {
+  priority: (a, b) => {
+    const order = ['High', 'Medium', 'Low']
+    return order.indexOf(String(a)) - order.indexOf(String(b))
+  },
+}
+```
+
+### Filters and Derived Attributes
+
+```ts
+import type { ValueFilterConfig, DerivedAttributesConfig, PivotRecord } from 'vue-pivottable'
+
+const filters: ValueFilterConfig = {
+  department: { Marketing: true }, // exclude Marketing
+}
+
+const derivedAttributes: DerivedAttributesConfig = {
+  'Salary Band': (record: PivotRecord) =>
+    Number(record.salary) >= 80000 ? 'Senior' : 'Junior',
+}
 ```
 
 <!-- 링크나 세부 API 설명 -->

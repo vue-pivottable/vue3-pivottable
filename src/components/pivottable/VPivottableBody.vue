@@ -7,6 +7,39 @@
       :show-row-total="showRowTotal"
       :table-options="tableOptions"
     />
+    <!-- rows=[] && colKeys > 0: 열 집계 값을 단일 행으로 표시 -->
+    <tr v-else-if="colKeys.length > 0">
+      <th
+        v-if="colAttrs.length > 0"
+        class="pvtTotalLabel"
+      >
+        {{ showColTotal ? languagePack?.totals : null }}
+      </th>
+      <td
+        v-for="(colKey, j) in colKeys"
+        :key="`pvtValNoRow${j}`"
+        class="pvVal"
+        @click="
+          handleCellClick(
+            getAggregator([], colKey).value(),
+            [],
+            colKey
+          )($event)
+        "
+      >
+        {{
+          getAggregator([], colKey).format(
+            getAggregator([], colKey).value()
+          )
+        }}
+      </td>
+      <td
+        v-if="showRowTotal"
+        class="pvtTotal"
+      >
+        {{ getAggregator([], []).format(getAggregator([], []).value()) }}
+      </td>
+    </tr>
     <VPivottableBodyRowsTotalRow
       :show-col-total="showColTotal"
       :show-row-total="showRowTotal"
@@ -30,7 +63,8 @@ type Props = Pick<
   'showRowTotal' | 'showColTotal' | 'languagePack' | 'tableOptions'
 >
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
-const { rowKeys, colKeys, rowAttrs, colAttrs } = useProvidePivotData()
+const { rowKeys, colKeys, rowAttrs, colAttrs, getAggregator, createCellClickHandler } = useProvidePivotData()
+const handleCellClick = createCellClickHandler(props.tableOptions)
 </script>

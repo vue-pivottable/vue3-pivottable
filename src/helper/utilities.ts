@@ -17,7 +17,7 @@ interface NumberFormatOptions {
 }
 
 type Formatter = (value: number) => string
-type SortFunction = (a: any, b: any) => number
+type SortFunction = (a: unknown, b: unknown) => number
 type RecordValue = string | number
 type DataRecord = Record<string, RecordValue>
 
@@ -26,30 +26,37 @@ interface AggregatorInstance {
   count?: number
   sum?: number
   vals?: number[]
-  uniq?: any[]
-  val?: any
+  uniq?: RecordValue[]
+  val?: RecordValue | null
   sorter?: SortFunction
   n?: number
   m?: number
   s?: number
   sumNum?: number
   sumDenom?: number
-  selector?: [any[], any[]]
+  selector?: [RecordValue[], RecordValue[]]
   inner?: AggregatorInstance
   push: (record: DataRecord) => void
-  value: () => any
-  format?: Formatter | ((x: any) => string)
+  value: () => number | null
+  format?: Formatter | ((x: unknown) => string)
   numInputs?: number
 }
+
 interface PivotDataContext {
-  getAggregator: (rowKey: any[], colKey: any[]) => AggregatorInstance
+  getAggregator: (rowKey: RecordValue[], colKey: RecordValue[]) => AggregatorInstance
 }
-type AggregatorFunction = (data?: PivotDataContext, rowKey?: any[], colKey?: any[]) => AggregatorInstance
-type AggregatorTemplate = (...args: any[]) => AggregatorFunction
+
+/** Extended PivotDataContext that includes sorters (used internally by aggregators). */
+interface PivotDataContextWithSorters extends PivotDataContext {
+  sorters: Record<string, SortFunction> | ((attr: string) => SortFunction) | null
+}
+
+type AggregatorFunction = (data?: PivotDataContext, rowKey?: RecordValue[], colKey?: RecordValue[]) => AggregatorInstance
+type AggregatorTemplate = (vals?: string[]) => AggregatorFunction
 
 interface AggregatorTemplates {
   count: (formatter?: Formatter) => AggregatorTemplate
-  uniques: (fn: (uniq: any[]) => any, formatter?: Formatter) => AggregatorTemplate
+  uniques: (fn: (uniq: RecordValue[]) => RecordValue | number, formatter?: Formatter) => AggregatorTemplate
   sum: (formatter?: Formatter) => AggregatorTemplate
   extremes: (mode: 'min' | 'max' | 'first' | 'last', formatter?: Formatter) => AggregatorTemplate
   quantile: (q: number, formatter?: Formatter) => AggregatorTemplate
@@ -70,7 +77,7 @@ interface AggregatorTemplates {
 
 // ==================== PivotData 관련 타입 ====================
 interface PivotDataProps {
-  data: DataRecord[] | DataRecord[][] | ((callback: (record: DataRecord) => void) => void)
+  data: DataRecord[] | RecordValue[][] | ((callback: (record: DataRecord) => void) => void)
   aggregators?: Record<string, AggregatorTemplate>
   cols?: string[]
   rows?: string[]
@@ -160,7 +167,7 @@ const rx = /(\d+)|(\D+)/g
 const rd = /\d/
 const rz = /^0/
 
-const naturalSort: SortFunction = (as: any, bs: any): number => {
+const naturalSort: SortFunction = (as: unknown, bs: unknown): number => {
   // nulls first
   if (bs !== null && as === null) {
     return -1
@@ -238,30 +245,32 @@ const naturalSort: SortFunction = (as: any, bs: any): number => {
   return aMatches.length - bMatches.length
 }
 
-const sortAs = (order: any[]): SortFunction => {
+const sortAs = (order: RecordValue[]): SortFunction => {
   const mapping: Record<string, number> = {}
   const lMapping: Record<string, number> = {}
 
   for (const i in order) {
     const x = order[i]
-    mapping[x] = parseInt(i)
+    mapping[String(x)] = parseInt(i)
     if (typeof x === 'string') {
       lMapping[x.toLowerCase()] = parseInt(i)
     }
   }
 
-  return (a: any, b: any): number => {
-    if (a in mapping && b in mapping) {
-      return mapping[a] - mapping[b]
-    } else if (a in mapping) {
+  return (a: unknown, b: unknown): number => {
+    const sa = String(a)
+    const sb = String(b)
+    if (sa in mapping && sb in mapping) {
+      return mapping[sa] - mapping[sb]
+    } else if (sa in mapping) {
       return -1
-    } else if (b in mapping) {
+    } else if (sb in mapping) {
       return 1
-    } else if (a in lMapping && b in lMapping) {
-      return lMapping[a] - lMapping[b]
-    } else if (a in lMapping) {
+    } else if (sa in lMapping && sb in lMapping) {
+      return lMapping[sa] - lMapping[sb]
+    } else if (sa in lMapping) {
       return -1
-    } else if (b in lMapping) {
+    } else if (sb in lMapping) {
       return 1
     }
     return naturalSort(a, b)
@@ -298,213 +307,257 @@ const aggregatorTemplates: AggregatorTemplates = {
     return () => () => ({
       count: 0,
       push () {
-        this.count++
+        this.count!++
       },
       value () {
-        return this.count
+        return this.count!
       },
       format: formatter
     })
   },
 
-  uniques (fn: (uniq: any[]) => any, formatter: Formatter = usFmtInt): AggregatorTemplate {
-    return ([attr]: [string]) => () => ({
-      uniq: [] as any[],
-      push (record: DataRecord) {
-        const value = record?.[attr]
-        if (!this.uniq.includes(value)) {
-          this.uniq.push(value)
-        }
-      },
-      value () {
-        return fn(this.uniq)
-      },
-      format: formatter,
-      numInputs: typeof attr !== 'undefined' ? 0 : 1
-    })
+  uniques (fn: (uniq: RecordValue[]) => RecordValue | number, formatter: Formatter = usFmtInt): AggregatorTemplate {
+    return (vals?: string[]) => {
+      const attr = vals?.[0]
+      return () => ({
+        uniq: [] as RecordValue[],
+        push (record: DataRecord) {
+          if (attr !== undefined) {
+            const value = record?.[attr]
+            if (!this.uniq!.includes(value)) {
+              this.uniq!.push(value)
+            }
+          }
+        },
+        value () {
+          return fn(this.uniq!) as number | null
+        },
+        format: formatter,
+        numInputs: typeof attr !== 'undefined' ? 0 : 1
+      })
+    }
   },
 
   sum (formatter: Formatter = usFmt): AggregatorTemplate {
-    return ([attr]: [string]) => () => ({
-      sum: 0,
-      push (record: DataRecord) {
-        const raw = record?.[attr]
-        const val = raw != null ? parseFloat(String(raw)) : NaN
-        if (!isNaN(val)) {
-          this.sum += val
-        }
-      },
-      value () {
-        return this.sum
-      },
-      format: formatter,
-      numInputs: typeof attr !== 'undefined' ? 0 : 1
-    })
+    return (vals?: string[]) => {
+      const attr = vals?.[0]
+      return () => ({
+        sum: 0,
+        push (record: DataRecord) {
+          if (attr !== undefined) {
+            const raw = record?.[attr]
+            const val = raw != null ? parseFloat(String(raw)) : NaN
+            if (!isNaN(val)) {
+              this.sum! += val
+            }
+          }
+        },
+        value () {
+          return this.sum!
+        },
+        format: formatter,
+        numInputs: typeof attr !== 'undefined' ? 0 : 1
+      })
+    }
   },
 
   extremes (mode: 'min' | 'max' | 'first' | 'last', formatter: Formatter = usFmt): AggregatorTemplate {
-    return ([attr]: [string]) => (data?: PivotDataContext) => ({
-      val: null as any,
-      sorter: getSort(
-        typeof data !== 'undefined' ? (data as any).sorters : null,
-        attr
-      ),
-      push (record: DataRecord) {
-        const raw = record?.[attr]
-        const x = raw
-        if (['min', 'max'].includes(mode)) {
-          const numX = x != null ? parseFloat(String(x)) : NaN
-          if (!isNaN(numX)) {
-            this.val = Math[mode as 'min' | 'max'](numX, this.val !== null ? this.val : numX)
+    return (vals?: string[]) => {
+      const attr = vals?.[0]
+      return (data?: PivotDataContext) => ({
+        val: null as RecordValue | null,
+        sorter: getSort(
+          typeof data !== 'undefined' ? (data as PivotDataContextWithSorters).sorters : null,
+          attr || ''
+        ),
+        push (record: DataRecord) {
+          if (attr !== undefined) {
+            const raw = record?.[attr]
+            const x = raw
+            if (['min', 'max'].includes(mode)) {
+              const numX = x != null ? parseFloat(String(x)) : NaN
+              if (!isNaN(numX)) {
+                this.val = Math[mode as 'min' | 'max'](numX, this.val !== null ? Number(this.val) : numX)
+              }
+            }
+            if (
+              mode === 'first' &&
+              this.sorter!(x, this.val !== null ? this.val : x) <= 0
+            ) {
+              this.val = x
+            }
+            if (
+              mode === 'last' &&
+              this.sorter!(x, this.val !== null ? this.val : x) >= 0
+            ) {
+              this.val = x
+            }
           }
-        }
-        if (
-          mode === 'first' &&
-          this.sorter(x, this.val !== null ? this.val : x) <= 0
-        ) {
-          this.val = x
-        }
-        if (
-          mode === 'last' &&
-          this.sorter(x, this.val !== null ? this.val : x) >= 0
-        ) {
-          this.val = x
-        }
-      },
-      value () {
-        return this.val
-      },
-      format (x: any) {
-        if (isNaN(x)) {
-          return x
-        }
-        return formatter(x)
-      },
-      numInputs: typeof attr !== 'undefined' ? 0 : 1
-    })
+        },
+        value () {
+          return this.val !== null ? Number(this.val) : null
+        },
+        format (x: unknown) {
+          if (typeof x === 'number' && isNaN(x)) {
+            return String(x)
+          }
+          return formatter(Number(x))
+        },
+        numInputs: typeof attr !== 'undefined' ? 0 : 1
+      })
+    }
   },
 
   quantile (q: number, formatter: Formatter = usFmt): AggregatorTemplate {
-    return ([attr]: [string]) => () => ({
-      vals: [] as number[],
-      push (record: DataRecord) {
-        const raw = record?.[attr]
-        const x = raw != null ? parseFloat(String(raw)) : NaN
-        if (!isNaN(x)) {
-          this.vals.push(x)
-        }
-      },
-      value (): number | null {
-        if (this.vals.length === 0) {
-          return null
-        }
-        this.vals.sort((a: number, b: number) => a - b)
-        const i = (this.vals.length - 1) * q
-        return (this.vals[Math.floor(i)] + this.vals[Math.ceil(i)]) / 2.0
-      },
-      format: formatter,
-      numInputs: typeof attr !== 'undefined' ? 0 : 1
-    })
+    return (vals?: string[]) => {
+      const attr = vals?.[0]
+      return () => ({
+        vals: [] as number[],
+        push (record: DataRecord) {
+          if (attr !== undefined) {
+            const raw = record?.[attr]
+            const x = raw != null ? parseFloat(String(raw)) : NaN
+            if (!isNaN(x)) {
+              this.vals!.push(x)
+            }
+          }
+        },
+        value (): number | null {
+          if (this.vals!.length === 0) {
+            return null
+          }
+          this.vals!.sort((a: number, b: number) => a - b)
+          const i = (this.vals!.length - 1) * q
+          return (this.vals![Math.floor(i)] + this.vals![Math.ceil(i)]) / 2.0
+        },
+        format: formatter,
+        numInputs: typeof attr !== 'undefined' ? 0 : 1
+      })
+    }
   },
 
   runningStat (mode: 'mean' | 'var' | 'stdev' = 'mean', ddof: number = 1, formatter: Formatter = usFmt): AggregatorTemplate {
-    return ([attr]: [string]) => () => ({
-      n: 0.0,
-      m: 0.0,
-      s: 0.0,
-      push (record: DataRecord) {
-        const raw = record?.[attr]
-        const x = raw != null ? parseFloat(String(raw)) : NaN
-        if (isNaN(x)) {
-          return
-        }
-        this.n += 1.0
-        if (this.n === 1.0) {
-          this.m = x
-        }
-        const mNew = this.m + (x - this.m) / this.n
-        this.s = this.s + (x - this.m) * (x - mNew)
-        this.m = mNew
-      },
-      value () {
-        if (mode === 'mean') {
-          if (this.n === 0) {
-            return NaN
+    return (vals?: string[]) => {
+      const attr = vals?.[0]
+      return () => ({
+        n: 0.0,
+        m: 0.0,
+        s: 0.0,
+        push (record: DataRecord) {
+          if (attr !== undefined) {
+            const raw = record?.[attr]
+            const x = raw != null ? parseFloat(String(raw)) : NaN
+            if (isNaN(x)) {
+              return
+            }
+            this.n! += 1.0
+            if (this.n! === 1.0) {
+              this.m = x
+            }
+            const mNew = this.m! + (x - this.m!) / this.n!
+            this.s = this.s! + (x - this.m!) * (x - mNew)
+            this.m = mNew
           }
-          return this.m
-        }
-        if (this.n <= ddof) {
-          return 0
-        }
-        switch (mode) {
-          case 'var':
-            return this.s / (this.n - ddof)
-          case 'stdev':
-            return Math.sqrt(this.s / (this.n - ddof))
-          default:
-            throw new Error('unknown mode for runningStat')
-        }
-      },
-      format: formatter,
-      numInputs: typeof attr !== 'undefined' ? 0 : 1
-    })
+        },
+        value () {
+          if (mode === 'mean') {
+            if (this.n! === 0) {
+              return NaN
+            }
+            return this.m!
+          }
+          if (this.n! <= ddof) {
+            return 0
+          }
+          switch (mode) {
+            case 'var':
+              return this.s! / (this.n! - ddof)
+            case 'stdev':
+              return Math.sqrt(this.s! / (this.n! - ddof))
+            default:
+              throw new Error('unknown mode for runningStat')
+          }
+        },
+        format: formatter,
+        numInputs: typeof attr !== 'undefined' ? 0 : 1
+      })
+    }
   },
 
   sumOverSum (formatter: Formatter = usFmt): AggregatorTemplate {
-    return ([num, denom]: [string, string]) => () => ({
-      sumNum: 0,
-      sumDenom: 0,
-      push (record: DataRecord) {
-        const rawNum = record?.[num]
-        const rawDenom = record?.[denom]
-        const numVal = rawNum != null ? parseFloat(String(rawNum)) : NaN
-        const denomVal = rawDenom != null ? parseFloat(String(rawDenom)) : NaN
-        if (!isNaN(numVal)) {
-          this.sumNum += numVal
-        }
-        if (!isNaN(denomVal)) {
-          this.sumDenom += denomVal
-        }
-      },
-      value () {
-        return this.sumNum / this.sumDenom
-      },
-      format: formatter,
-      numInputs:
-        typeof num !== 'undefined' && typeof denom !== 'undefined' ? 0 : 2
-    })
+    return (vals?: string[]) => {
+      const num = vals?.[0]
+      const denom = vals?.[1]
+      return () => ({
+        sumNum: 0,
+        sumDenom: 0,
+        push (record: DataRecord) {
+          if (num !== undefined) {
+            const rawNum = record?.[num]
+            const numVal = rawNum != null ? parseFloat(String(rawNum)) : NaN
+            if (!isNaN(numVal)) {
+              this.sumNum! += numVal
+            }
+          }
+          if (denom !== undefined) {
+            const rawDenom = record?.[denom]
+            const denomVal = rawDenom != null ? parseFloat(String(rawDenom)) : NaN
+            if (!isNaN(denomVal)) {
+              this.sumDenom! += denomVal
+            }
+          }
+        },
+        value () {
+          return this.sumNum! / this.sumDenom!
+        },
+        format: formatter,
+        numInputs:
+          typeof num !== 'undefined' && typeof denom !== 'undefined' ? 0 : 2
+      })
+    }
   },
 
   fractionOf (wrapped: AggregatorTemplate, type: 'total' | 'row' | 'col' = 'total', formatter: Formatter = usFmtPct): AggregatorTemplate {
-    return (...x: any[]) =>
-      (data: PivotDataContext, rowKey: any[], colKey: any[]): AggregatorInstance => ({
-        selector: { total: [[], []], row: [rowKey, []], col: [[], colKey] }[type] as [any[], any[]],
-        inner: wrapped(...Array.from(x || []))(data, rowKey, colKey),
-        push (record: DataRecord) {
-          this.inner.push(record)
-        },
-        format: formatter,
-        value () {
-          return (
-            this.inner.value() /
-            (data as any)
-              .getAggregator(...Array.from(this.selector || []))
-              .inner.value()
-          )
-        },
-        numInputs: wrapped(...Array.from(x || []))().numInputs
-      })
+    return (vals?: string[]) =>
+      (data?: PivotDataContext, rowKey?: RecordValue[], colKey?: RecordValue[]): AggregatorInstance => {
+        const rk = rowKey || []
+        const ck = colKey || []
+        const selectorMap: Record<string, [RecordValue[], RecordValue[]]> = {
+          total: [[], []],
+          row: [rk, []],
+          col: [[], ck]
+        }
+        const instance: AggregatorInstance = {
+          selector: selectorMap[type],
+          inner: wrapped(vals)(data, rk, ck),
+          push (record: DataRecord) {
+            this.inner!.push(record)
+          },
+          format: formatter,
+          value () {
+            const [selectorRowKey, selectorColKey] = this.selector || [[], []]
+            const outerAgg = data!.getAggregator(selectorRowKey, selectorColKey)
+            const innerValue = this.inner!.value()
+            const outerInnerValue = outerAgg.inner!.value()
+            return innerValue !== null && outerInnerValue !== null
+              ? innerValue / outerInnerValue
+              : null
+          },
+          numInputs: wrapped(vals)().numInputs
+        }
+        return instance
+      }
   },
 
   // 편의 함수들
   countUnique (f?: Formatter): AggregatorTemplate {
-    return this.uniques((x: any[]) => x.length, f)
+    return this.uniques((x: RecordValue[]) => x.length, f)
   },
 
   listUnique (s: string): AggregatorTemplate {
     return this.uniques(
-      (x: any[]) => x.join(s),
-      (x: any) => x
+      (x: RecordValue[]) => x.join(s),
+      (x: unknown) => String(x)
     )
   },
 
@@ -639,6 +692,37 @@ const dayNamesEn: readonly string[] = [
 
 const zeroPad = (number: number): string => `0${number}`.substr(-2, 2)
 
+/** Type-safe date accessor that avoids dynamic property access casts. */
+interface DateAccessor {
+  getFullYear: (date: Date) => number
+  getMonth: (date: Date) => number
+  getDate: (date: Date) => number
+  getDay: (date: Date) => number
+  getHours: (date: Date) => number
+  getMinutes: (date: Date) => number
+  getSeconds: (date: Date) => number
+}
+
+const localDateAccessor: DateAccessor = {
+  getFullYear: (d) => d.getFullYear(),
+  getMonth: (d) => d.getMonth(),
+  getDate: (d) => d.getDate(),
+  getDay: (d) => d.getDay(),
+  getHours: (d) => d.getHours(),
+  getMinutes: (d) => d.getMinutes(),
+  getSeconds: (d) => d.getSeconds()
+}
+
+const utcDateAccessor: DateAccessor = {
+  getFullYear: (d) => d.getUTCFullYear(),
+  getMonth: (d) => d.getUTCMonth(),
+  getDate: (d) => d.getUTCDate(),
+  getDay: (d) => d.getUTCDay(),
+  getHours: (d) => d.getUTCHours(),
+  getMinutes: (d) => d.getUTCMinutes(),
+  getSeconds: (d) => d.getUTCSeconds()
+}
+
 // ==================== Derivers ====================
 
 const derivers: Derivers = {
@@ -656,7 +740,7 @@ const derivers: Derivers = {
     mthNames: string[] = [...mthNamesEn],
     dayNames: string[] = [...dayNamesEn]
   ) {
-    const utc = utcOutput ? 'UTC' : ''
+    const acc = utcOutput ? utcDateAccessor : localDateAccessor
 
     return (record: DataRecord): string => {
       const date = new Date(Date.parse(String(record[col])))
@@ -667,23 +751,23 @@ const derivers: Derivers = {
       return formatString.replace(/%(.)/g, (_: string, p: string): string => {
         switch (p) {
           case 'y':
-            return String((date as any)[`get${utc}FullYear`]())
+            return String(acc.getFullYear(date))
           case 'm':
-            return zeroPad((date as any)[`get${utc}Month`]() + 1)
+            return zeroPad(acc.getMonth(date) + 1)
           case 'n':
-            return mthNames[(date as any)[`get${utc}Month`]()]
+            return mthNames[acc.getMonth(date)]
           case 'd':
-            return zeroPad((date as any)[`get${utc}Date`]())
+            return zeroPad(acc.getDate(date))
           case 'w':
-            return dayNames[(date as any)[`get${utc}Day`]()]
+            return dayNames[acc.getDay(date)]
           case 'x':
-            return String((date as any)[`get${utc}Day`]())
+            return String(acc.getDay(date))
           case 'H':
-            return zeroPad((date as any)[`get${utc}Hours`]())
+            return zeroPad(acc.getHours(date))
           case 'M':
-            return zeroPad((date as any)[`get${utc}Minutes`]())
+            return zeroPad(acc.getMinutes(date))
           case 'S':
-            return zeroPad((date as any)[`get${utc}Seconds`]())
+            return zeroPad(acc.getSeconds(date))
           default:
             return `%${p}`
         }
@@ -712,8 +796,8 @@ class PivotData {
   public props: Required<PivotDataProps>
   public aggregator: AggregatorFunction
   public tree: Record<string, Record<string, AggregatorInstance>>
-  public rowKeys: any[][]
-  public colKeys: any[][]
+  public rowKeys: RecordValue[][]
+  public colKeys: RecordValue[][]
   public rowTotals: Record<string, AggregatorInstance>
   public colTotals: Record<string, AggregatorInstance>
   public allTotal: AggregatorInstance
@@ -765,7 +849,7 @@ class PivotData {
     return true
   }
 
-  forEachMatchingRecord (criteria: Record<string, any>, callback: (record: DataRecord) => void): void {
+  forEachMatchingRecord (criteria: Record<string, RecordValue>, callback: (record: DataRecord) => void): void {
     PivotData.forEachRecord(
       this.props.data,
       this.props.derivedAttributes,
@@ -787,10 +871,12 @@ class PivotData {
   arrSort (attrs: string[]): SortFunction {
     const sortersArr: SortFunction[] = attrs.map(a => getSort(this.props.sorters, a))
 
-    return (a: any[], b: any[]): number => {
+    return (a: unknown, b: unknown): number => {
+      const aArr = a as RecordValue[]
+      const bArr = b as RecordValue[]
       for (const i of Object.keys(sortersArr)) {
         const sorter = sortersArr[parseInt(i)]
-        const comparison = sorter(a[parseInt(i)], b[parseInt(i)])
+        const comparison = sorter(aArr[parseInt(i)], bArr[parseInt(i)])
         if (comparison !== 0) {
           return comparison
         }
@@ -802,7 +888,7 @@ class PivotData {
   sortKeys (): void {
     if (!this.sorted) {
       this.sorted = true
-      const v = (r: any[], c: any[]) => this.getAggregator(r, c).value()
+      const v = (r: RecordValue[], c: RecordValue[]) => this.getAggregator(r, c).value()
 
       switch (this.props.rowOrder) {
         case 'value_a_to_z':
@@ -832,20 +918,20 @@ class PivotData {
     return this.filteredData
   }
 
-  getColKeys (): any[][] {
+  getColKeys (): RecordValue[][] {
     this.sortKeys()
     return this.colKeys
   }
 
-  getRowKeys (): any[][] {
+  getRowKeys (): RecordValue[][] {
     this.sortKeys()
     return this.rowKeys
   }
 
   processRecord (record: DataRecord): void {
     // 이 코드는 타이트한 루프에서 호출됨
-    const colKey: any[] = []
-    const rowKey: any[] = []
+    const colKey: RecordValue[] = []
+    const rowKey: RecordValue[] = []
 
     for (const x of this.props.cols) {
       colKey.push(x in record ? record[x] : 'null')
@@ -890,7 +976,7 @@ class PivotData {
     }
   }
 
-  getAggregator (rowKey: any[], colKey: any[]): AggregatorInstance {
+  getAggregator (rowKey: RecordValue[], colKey: RecordValue[]): AggregatorInstance {
     const flatRowKey = rowKey.join(String.fromCharCode(0)) as FlatKey
     const flatColKey = colKey.join(String.fromCharCode(0)) as FlatKey
 
@@ -915,7 +1001,7 @@ class PivotData {
 
   // Static method for processing records
   static forEachRecord (
-    input: DataRecord[] | DataRecord[][] | ((callback: (record: DataRecord) => void) => void),
+    input: DataRecord[] | RecordValue[][] | ((callback: (record: DataRecord) => void) => void),
     derivedAttributes: Record<string, (record: DataRecord) => RecordValue>,
     f: (record: DataRecord) => void
   ): void {
@@ -941,9 +1027,10 @@ class PivotData {
     } else if (Array.isArray(input)) {
       if (input.length > 0 && Array.isArray(input[0])) {
         // 배열의 배열 - 첫 번째 행이 헤더인 경우
-        const firstRow = input[0] as unknown as any[]
-        for (let i = 1; i < input.length; i++) {
-          const compactRecord = input[i] as any[]
+        const arrayInput = input as RecordValue[][]
+        const firstRow = arrayInput[0]
+        for (let i = 1; i < arrayInput.length; i++) {
+          const compactRecord = arrayInput[i]
           const record: DataRecord = {}
           for (let j = 0; j < firstRow.length; j++) {
             const k = String(firstRow[j] || `col_${j}`)

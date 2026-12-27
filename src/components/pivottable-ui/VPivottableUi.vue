@@ -145,12 +145,12 @@ import {
   usePivotUiState,
   provideFilterBox
 } from '@/composables'
-import { DefaultPropsType, PivotModelInterface, RendererDefinition } from '@/types'
+import { DefaultPropsType, PivotModelInterface, RendererDefinition, PivotInputData, ColorScaleGenerator, TableOptions, ValueFilterConfig, SortersConfig, DerivedAttributesConfig } from '@/types'
 
 const props = withDefaults(
   defineProps<
     Partial<DefaultPropsType> & {
-      data: any
+      data: PivotInputData
       renderers: Record<string, RendererDefinition>
       hiddenAttributes?: string[]
       hiddenFromAggregators?: string[]
@@ -162,8 +162,8 @@ const props = withDefaults(
       aggregators?: Record<string, AggregatorTemplate>
       aggregatorName?: string
       heatmapMode?: 'full' | 'col' | 'row' | ''
-      tableColorScaleGenerator?: (...args: any[]) => any
-      tableOptions?: Record<string, any>
+      tableColorScaleGenerator?: ColorScaleGenerator
+      tableOptions?: TableOptions
       rendererName?: string
       locale?: string
       languagePack?: Record<string, Locale>
@@ -173,9 +173,9 @@ const props = withDefaults(
       rows?: string[]
       vals?: string[]
       attributes?: string[]
-      valueFilter?: Record<string, any>
-      sorters?: any
-      derivedAttributes?: any
+      valueFilter?: ValueFilterConfig
+      sorters?: SortersConfig
+      derivedAttributes?: DerivedAttributesConfig
       rowOrder?: 'key_a_to_z' | 'value_a_to_z' | 'value_z_to_a'
       colOrder?: 'key_a_to_z' | 'value_a_to_z' | 'value_z_to_a'
       tableMaxWidth?: number
@@ -409,7 +409,7 @@ watch(
   () => props.vals,
   (newVals) => {
     if (newVals && JSON.stringify(newVals) !== JSON.stringify(state.vals)) {
-      updateMultiple({ vals: newVals } as any)
+      updateMultiple({ vals: newVals })
     }
   }
 )
@@ -418,7 +418,7 @@ watch(
   () => props.rows,
   (newRows) => {
     if (newRows && JSON.stringify(newRows) !== JSON.stringify(state.rows)) {
-      updateMultiple({ rows: newRows } as any)
+      updateMultiple({ rows: newRows })
     }
   }
 )
@@ -427,7 +427,7 @@ watch(
   () => props.cols,
   (newCols) => {
     if (newCols && JSON.stringify(newCols) !== JSON.stringify(state.cols)) {
-      updateMultiple({ cols: newCols } as any)
+      updateMultiple({ cols: newCols })
     }
   }
 )
@@ -436,7 +436,7 @@ watch(
   () => props.aggregatorName,
   (newAggregatorName) => {
     if (newAggregatorName && newAggregatorName !== state.aggregatorName) {
-      updateMultiple({ aggregatorName: newAggregatorName } as any)
+      updateMultiple({ aggregatorName: newAggregatorName })
     }
   }
 )
@@ -445,7 +445,7 @@ watch(
   () => props.rendererName,
   (newRendererName) => {
     if (newRendererName && newRendererName !== state.rendererName) {
-      updateMultiple({ rendererName: newRendererName } as any)
+      updateMultiple({ rendererName: newRendererName })
     }
   }
 )

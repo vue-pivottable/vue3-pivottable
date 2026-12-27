@@ -1,7 +1,20 @@
 import { shallowRef, ref, watchEffect, onUnmounted } from 'vue'
-import { PivotData } from '@/helper'
+import { PivotData, PivotDataProps } from '@/helper'
+import type { ColorScaleGenerator } from '@/types'
 
-export interface ProvidePivotDataProps { [key: string]: any }
+export interface ProvidePivotDataProps extends Partial<PivotDataProps> {
+  tableColorScaleGenerator?: ColorScaleGenerator
+  heatmapMode?: 'full' | 'col' | 'row' | ''
+  showRowTotal?: boolean
+  showColTotal?: boolean
+  tableMaxWidth?: number
+  languagePack?: Record<string, unknown>
+  locale?: string
+  rendererName?: string
+  renderers?: Record<string, unknown>
+  tableOptions?: Record<string, unknown>
+  attributes?: string[]
+}
 
 export function usePivotData (props: ProvidePivotDataProps) {
   const error = ref<string | null>(null)
@@ -40,8 +53,8 @@ export function usePivotData (props: ProvidePivotDataProps) {
 
       pivotData.value = new PivotData(pivotProps)
       error.value = null
-    } catch (err) {
-      console.error(err.stack)
+    } catch (err: unknown) {
+      console.error(err instanceof Error ? err.stack : err)
       error.value = 'An error occurred computing the PivotTable results.'
       pivotData.value = null
     }

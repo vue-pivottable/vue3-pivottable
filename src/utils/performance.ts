@@ -8,32 +8,32 @@
  * @param delay 지연 시간 (밀리초)
  * @returns debounced 함수
  */
-export function debounce<T extends (...args: any[]) => any>(
+export function debounce<T extends (...args: unknown[]) => unknown>(
   func: T,
   delay: number
 ): T & { cancel: () => void } {
   let timeoutId: ReturnType<typeof setTimeout> | null = null
 
-  const debounced = function (this: any, ...args: Parameters<T>) {
+  const debounced = function (this: unknown, ...args: Parameters<T>) {
     if (timeoutId !== null) {
       clearTimeout(timeoutId)
     }
 
     timeoutId = setTimeout(() => {
-      func.apply(this, args)
+      func.apply(this as ThisParameterType<T>, args)
       timeoutId = null
     }, delay)
-  } as T
+  } as T & { cancel: () => void }
 
   // cancel 메서드 추가
-  ;(debounced as any).cancel = () => {
+  debounced.cancel = () => {
     if (timeoutId !== null) {
       clearTimeout(timeoutId)
       timeoutId = null
     }
   }
 
-  return debounced as T & { cancel: () => void }
+  return debounced
 }
 
 /**
@@ -50,22 +50,24 @@ export function arraysEqual(a: string[], b: string[]): boolean {
 /**
  * 두 객체가 동일한지 비교 (deep)
  */
-export function isEqual(a: any, b: any): boolean {
+export function isEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true
-  
+
   if (a == null || b == null) return false
-  
+
   if (typeof a !== 'object' || typeof b !== 'object') return false
-  
-  const keysA = Object.keys(a)
-  const keysB = Object.keys(b)
-  
+
+  const objA = a as Record<string, unknown>
+  const objB = b as Record<string, unknown>
+  const keysA = Object.keys(objA)
+  const keysB = Object.keys(objB)
+
   if (keysA.length !== keysB.length) return false
-  
+
   for (const key of keysA) {
     if (!keysB.includes(key)) return false
-    if (!isEqual(a[key], b[key])) return false
+    if (!isEqual(objA[key], objB[key])) return false
   }
-  
+
   return true
 }

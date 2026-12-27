@@ -30,6 +30,7 @@
       :row-attrs="rowAttrs"
       :show-row-total="showRowTotal"
       :col-attrs-length="colAttrs.length"
+      :has-data="rowKeys.length > 0"
       :language-pack="languagePack"
     />
   </thead>
@@ -46,5 +47,5 @@ type Props = Pick<DefaultPropsType, 'showRowTotal' | 'languagePack'>
 
 defineProps<Props>()
 
-const { colAttrs, rowAttrs, colKeys } = useProvidePivotData()
+const { colAttrs, rowAttrs, colKeys, rowKeys } = useProvidePivotData()
 </script>

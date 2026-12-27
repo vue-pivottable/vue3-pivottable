@@ -9,7 +9,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePivotData } from '@/composables'
-import { DefaultPropsType } from '@/types'
+import type { DefaultPropsType, PivotValue } from '@/types'
 
 const props = defineProps<DefaultPropsType>()
 const { pivotData, error } = usePivotData(props)
@@ -29,7 +29,7 @@ const headerRow = computed(() => {
   if (colKeys.value.length === 1 && colKeys.value[0].length === 0) {
     header.push(props.aggregatorName || 'Count')
   } else {
-    colKeys.value.forEach((c: any[]) => header.push(c.join('-')))
+    colKeys.value.forEach((c: PivotValue[]) => header.push(c.join('-')))
   }
 
   return header
@@ -38,9 +38,9 @@ const headerRow = computed(() => {
 const result = computed(() => {
   if (error.value || !pivotData.value) return []
 
-  const data = rowKeys.value.reduce((acc: any[], r: any[]) => {
-    const row = [...r]
-    colKeys.value.forEach((c: any[]) =>
+  const data = rowKeys.value.reduce((acc: PivotValue[][], r: PivotValue[]) => {
+    const row: PivotValue[] = [...r]
+    colKeys.value.forEach((c: PivotValue[]) =>
       row.push(pivotData.value?.getAggregator(r, c).value() || '')
     )
     return [...acc, row]

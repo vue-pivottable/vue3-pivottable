@@ -1,13 +1,17 @@
-import { defineComponent, h, markRaw } from 'vue'
+import { type Component, defineComponent, h, markRaw } from 'vue'
 import { providePivotData, PivotUtilities } from 'vue-pivottable'
 import PlotlyChart from './components/PlotlyChart.vue'
 import PlotlyScatterChart from './components/PlotlyScatterChart.vue'
 
+interface ChartTypeOptions {
+  name?: string
+}
+
 function withPivotProvider (
-  ChartComponent: any,
-  ChartType: any,
-  traceOptions = {},
-  layoutOptions = {},
+  ChartComponent: Component,
+  ChartType: ChartTypeOptions,
+  traceOptions: Record<string, unknown> = {},
+  layoutOptions: Record<string, unknown> = {},
   transpose = false
 ) {
   return defineComponent({

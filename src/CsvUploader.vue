@@ -53,40 +53,42 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import Papa from 'papaparse'
+import type { PivotValue } from '@/types'
 
-const props = defineProps({
-  initialData: {
-    type: Array,
-    default: () => []
-  },
-  initialFilename: {
-    type: String,
-    default: ''
-  }
+interface CsvUploaderProps {
+  initialData?: PivotValue[][]
+  initialFilename?: string
+}
+
+const props = withDefaults(defineProps<CsvUploaderProps>(), {
+  initialData: () => [],
+  initialFilename: ''
 })
 
-const emit = defineEmits(['data-parsed'])
+const emit = defineEmits<{
+  'data-parsed': [data: PivotValue[][]]
+}>()
 
 const isDragging = ref(false)
 const isReject = ref(false)
 const filename = ref(props.initialFilename)
 const csvText = ref('')
-const parsedData = ref(props.initialData)
+const parsedData = ref<PivotValue[][]>(props.initialData)
 const isProcessing = ref(false)
-const fileInput = ref(null)
+const fileInput = ref<HTMLInputElement | null>(null)
 
 const triggerFileInput = () => {
-  fileInput.value.click()
+  fileInput.value?.click()
 }
 
-const onDragEnter = (e) => {
+const onDragEnter = (e: DragEvent) => {
   isDragging.value = true
 
   // CSV 파일인지 확인
-  if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
+  if (e.dataTransfer?.items && e.dataTransfer.items.length > 0) {
     const item = e.dataTransfer.items[0]
     if (item.kind === 'file' && !item.type.includes('text/csv')) {
       isReject.value = true
@@ -99,24 +101,24 @@ const onDragLeave = () => {
   isReject.value = false
 }
 
-const onDrop = (e) => {
+const onDrop = (e: DragEvent) => {
   isDragging.value = false
   isReject.value = false
 
-  const files = e.dataTransfer.files
+  const files = e.dataTransfer?.files
   if (files && files.length > 0) {
     processFile(files[0])
   }
 }
 
-const onFileSelected = (e) => {
-  const files = e.target.files
+const onFileSelected = (e: Event) => {
+  const files = (e.target as HTMLInputElement).files
   if (files && files.length > 0) {
     processFile(files[0])
   }
 }
 
-const processFile = (file) => {
+const processFile = (file: File) => {
   if (!file.type.includes('text/csv') && !file.name.endsWith('.csv')) {
     alert('CSV 파일만 허용됩니다.')
     return
@@ -128,11 +130,11 @@ const processFile = (file) => {
 
   Papa.parse(file, {
     skipEmptyLines: true,
-    error: (e) => {
+    error: (e: Error) => {
       alert(e)
       isProcessing.value = false
     },
-    complete: (results) => {
+    complete: (results: Papa.ParseResult<PivotValue[]>) => {
       filename.value = file.name
       parsedData.value = results.data
       isProcessing.value = false
@@ -150,10 +152,10 @@ const parseTextarea = () => {
 
   Papa.parse(csvText.value, {
     skipEmptyLines: true,
-    error: (e) => {
+    error: (e: Error) => {
       alert(e)
     },
-    complete: (results) => {
+    complete: (results: Papa.ParseResult<PivotValue[]>) => {
       filename.value = 'textarea에서 가져온 데이터'
       parsedData.value = results.data
       emit('data-parsed', results.data)

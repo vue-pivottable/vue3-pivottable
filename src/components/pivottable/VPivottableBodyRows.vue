@@ -35,8 +35,18 @@
         )
       }}
     </td>
+    <!-- cols=[] 일 때 행 집계 값 표시 -->
     <td
-      v-if="showRowTotal"
+      v-if="colKeys.length === 0"
+      class="pvVal"
+      @click="
+        handleCellClick(getAggregator(rowKey, []).value(), rowKey, [])($event)
+      "
+    >
+      {{ getAggregator(rowKey, []).format(getAggregator(rowKey, []).value()) }}
+    </td>
+    <td
+      v-if="showRowTotal && colKeys.length > 0"
       class="pvtTotal"
       :style="getRowTotalStyle(rowKey)"
       @click="
@@ -50,56 +60,36 @@
 
 <script setup lang="ts">
 import { useProvidePivotData } from '@/composables'
-import { DefaultPropsType } from '@/types'
+import type { DefaultPropsType, PivotValue } from '@/types'
 
 type VPivottableBodyRowsProps = Pick<
   DefaultPropsType,
   'showRowTotal' | 'tableOptions'
 > & {
-  rowKeys: any[][]
-  colKeys: any[][]
+  rowKeys: PivotValue[][]
+  colKeys: PivotValue[][]
 }
 
 const props = defineProps<VPivottableBodyRowsProps>()
 const {
-  pivotData,
   spanSize,
   valueCellColors,
   colTotalColors,
   rowAttrs,
   colAttrs,
-  getAggregator
+  getAggregator,
+  createCellClickHandler
 } = useProvidePivotData()
 
-const getValueCellStyle = (rowKey: any, colKey: any) => {
+const handleCellClick = createCellClickHandler(props.tableOptions)
+
+const getValueCellStyle = (rowKey: PivotValue[], colKey: PivotValue[]) => {
   const value = getAggregator(rowKey, colKey).value()
   return valueCellColors(rowKey, colKey, value)
 }
 
-const getRowTotalStyle = (rowKey: any) => {
+const getRowTotalStyle = (rowKey: PivotValue[]) => {
   const value = getAggregator(rowKey, []).value()
   return colTotalColors(value)
-}
-
-const handleCellClick = (value: any, rowValues: any, colValues: any) => {
-  if (props.tableOptions?.clickCallback) {
-    const filters = {} as any
-
-    colAttrs.value.forEach((attr: string, i: number) => {
-      if (colValues[i] !== undefined && colValues[i] !== null) {
-        filters[attr] = colValues[i]
-      }
-    })
-
-    rowAttrs.value.forEach((attr: string, i: number) => {
-      if (rowValues[i] !== undefined && rowValues[i] !== null) {
-        filters[attr] = rowValues[i]
-      }
-    })
-
-    return (event: MouseEvent) =>
-      props.tableOptions?.clickCallback(event, value, filters, pivotData.value)
-  }
-  return () => ({})
 }
 </script>

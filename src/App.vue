@@ -24,6 +24,8 @@
           :data="data"
           :renderers="renderers"
           :sorters="sorters"
+          :show-row-total="true"
+          :show-col-total="true"
           @change="onPivotModelChange"
         >
           <!-- [test] Scoped Slot: pvtAttr -->

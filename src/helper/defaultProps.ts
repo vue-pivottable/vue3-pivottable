@@ -1,10 +1,19 @@
 import { aggregators, locales, redColorScaleGenerator } from './'
 import type { AggregatorTemplate } from './'
+import type {
+  PivotInputData,
+  TableOptions,
+  RendererDefinition,
+  Locale,
+  ValueFilterConfig,
+  SortersConfig,
+  DerivedAttributesConfig,
+} from '../types'
 import type { PropType } from 'vue'
 
 export default {
   data: {
-    type: [Array, Object, Function] as PropType<any>,
+    type: [Array, Object, Function] as PropType<PivotInputData>,
     required: true
   },
   aggregators: {
@@ -21,11 +30,11 @@ export default {
     default: (value: number[]) => redColorScaleGenerator(value),
   },
   tableOptions: {
-    type: Object as PropType<Record<string, any>>,
+    type: Object as PropType<TableOptions>,
     default: () => ({})
   },
   renderers: {
-    type: Object as PropType<Record<string, any>>,
+    type: Object as PropType<Record<string, RendererDefinition>>,
     default: () => ({})
   },
   rendererName: {
@@ -37,7 +46,7 @@ export default {
     default: 'en'
   },
   languagePack: {
-    type: Object as PropType<Record<string, any>>,
+    type: Object as PropType<Record<string, Locale>>,
     default: () => locales
   },
   showRowTotal: {
@@ -65,15 +74,15 @@ export default {
     default: () => []
   },
   valueFilter: {
-    type: Object as PropType<Record<string, any>>,
+    type: Object as PropType<ValueFilterConfig>,
     default: () => ({})
   },
   sorters: {
-    type: [Function, Object] as PropType<any>,
+    type: [Function, Object] as PropType<SortersConfig>,
     default: () => ({})
   },
   derivedAttributes: {
-    type: [Function, Object] as PropType<any>,
+    type: [Function, Object] as PropType<DerivedAttributesConfig>,
     default: () => ({})
   },
   rowOrder: {
